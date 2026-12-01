@@ -922,16 +922,21 @@
 
   initBannerCarousel();
   init();
+
+  // Pede ao navegador que não apague o cache (cifras offline) quando faltar espaço no aparelho
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 })();
 
 async function loadAppVersion() {
-  const res   = await fetch('./sw.js');
-  const text  = await res.text();
-  const match = text.match(/CACHE_NAME\s*=\s*['"]([^'"]+)['"]/);
-  if (match) {
-    document.getElementById('app-version').textContent = `v${match[1]}`;
-    document.getElementById('opencifras-version').textContent = `v${match[1]}`;
-    document.getElementById('chordsheetjs-version').textContent = `v${ChordSheetJS.version}`;
-  }
+  try {
+    const res   = await fetch('./sw.js');
+    const text  = await res.text();
+    const match = text.match(/CACHE_NAME\s*=\s*['"]([^'"]+)['"]/);
+    if (match) {
+      document.getElementById('app-version').textContent = `v${match[1]}`;
+      document.getElementById('opencifras-version').textContent = `v${match[1]}`;
+      document.getElementById('chordsheetjs-version').textContent = `v${ChordSheetJS.version}`;
+    }
+  } catch (e) { /* sem rede e sem cópia: só não mostra a versão */ }
 }
 loadAppVersion();

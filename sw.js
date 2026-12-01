@@ -1,7 +1,11 @@
-const CACHE_NAME = '2.10.0';
+const CACHE_NAME = '2.10.2';
 const STATIC_CACHE = `opencifras-static-${CACHE_NAME}`;
 const SONGS_CACHE = 'opencifras-songs';
-const NETWORK_TIMEOUT = 4000;
+// Tempos máximos de espera pela rede. "Sinal sem internet" (conecta mas não trafega) NÃO falha
+// rápido: sem esses limites uma requisição fica pendurada por minutos e trava o app.
+const TIMEOUT_WITH_COPY = 1500;     // há cópia salva: espera pouco e usa a cópia
+const TIMEOUT_NO_COPY   = 8000;     // não há cópia: vale esperar mais pela rede
+const TIMEOUT_REVALIDATE = 15000;   // atualização em segundo plano (ninguém espera por ela)
 
 const ASSETS = [
   './index.html',
@@ -32,16 +36,20 @@ function isDataRequest(url) {
 // Network-first com timeout: cai no cache se a rede FALHAR ou DEMORAR demais
 async function networkFirst(request) {
   const cache = await caches.open(SONGS_CACHE);
+  const cached = await cache.match(request, { ignoreSearch: true });
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), NETWORK_TIMEOUT);
+  const timer = setTimeout(() => ctrl.abort(), cached ? TIMEOUT_WITH_COPY : TIMEOUT_NO_COPY);
   try {
     const res = await fetch(request, { cache: 'no-store', signal: ctrl.signal });
     clearTimeout(timer);
-    if (res && res.ok) cache.put(request, res.clone());
-    return res;
+    if (res && res.ok) {
+      cache.put(request, res.clone());
+      return res;
+    }
+    // Servidor respondeu com erro (404, 5xx...): se há cópia salva, ela vale mais
+    return cached || res;
   } catch (err) {
     clearTimeout(timer);
-    const cached = await cache.match(request, { ignoreSearch: true });
     return cached || new Response('Offline e sem cópia salva.', { status: 503 });
   }
 }
@@ -50,12 +58,16 @@ async function networkFirst(request) {
 async function staleWhileRevalidate(request, event) {
   const cache = await caches.open(STATIC_CACHE);
   const cached = await cache.match(request, { ignoreSearch: true });
-  const update = fetch(request)
+  // Sem cópia salva, a página fica esperando esta resposta: precisa de limite de tempo
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), cached ? TIMEOUT_REVALIDATE : TIMEOUT_NO_COPY);
+  const update = fetch(request, { signal: ctrl.signal })
     .then(res => {
+      clearTimeout(timer);
       if (res && res.ok) cache.put(request, res.clone());
       return res;
     })
-    .catch(() => null); // offline: ignora em silêncio
+    .catch(() => { clearTimeout(timer); return null; }); // offline: ignora em silêncio
   if (cached) {
     event.waitUntil(update);
     return cached;
@@ -88,9 +100,13 @@ async function syncSongs() {
     for (let i = 0; i < missing.length; i += 6) {
       const batch = missing.slice(i, i + 6);
       const results = await Promise.allSettled(batch.map(async u => {
-        const r = await fetch(u, { cache: 'no-store' });
-        if (!r.ok) throw new Error(`HTTP ${r.status} em ${u}`);
-        await cache.put(u, r);
+        const c = new AbortController();
+        const t = setTimeout(() => c.abort(), 10000); // sem limite, um arquivo preso trava a instalação
+        try {
+          const r = await fetch(u, { cache: 'no-store', signal: c.signal });
+          if (!r.ok) throw new Error(`HTTP ${r.status} em ${u}`);
+          await cache.put(u, r);
+        } finally { clearTimeout(t); }
       }));
       ok += results.filter(r => r.status === 'fulfilled').length;
     }
@@ -104,13 +120,21 @@ async function syncSongs() {
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     const cache = await caches.open(STATIC_CACHE);
-    // addAll é tudo-ou-nada: um único erro derrubaria a instalação inteira
-    const results = await Promise.allSettled(
-      ASSETS.map(url => cache.add(new Request(url, { cache: 'reload' })))
-    );
-    results.forEach((r, i) => {
-      if (r.status === 'rejected') console.warn('SW: falhou ao cachear', ASSETS[i], r.reason);
-    });
+    // Arquivo que o servidor não tem (404) é só avisado e não impede o resto. Já falta de REDE
+    // cancela a instalação: assim a versão anterior (que está completa) continua valendo e o
+    // navegador tenta de novo depois. Sem isso, uma atualização feita com internet ruim apagava
+    // o cache antigo (no activate) e deixava o app novo com buracos, quebrando o modo offline.
+    const results = await Promise.allSettled(ASSETS.map(async url => {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 30000);
+      try {
+        const res = await fetch(new Request(url, { cache: 'reload' }), { signal: ctrl.signal });
+        if (!res.ok) { console.warn(`SW: ${url} respondeu HTTP ${res.status}, ficou de fora do cache`); return; }
+        await cache.put(url, res);
+      } finally { clearTimeout(timer); }
+    }));
+    const failed = results.filter(r => r.status === 'rejected');
+    if (failed.length) throw new Error(`SW: sem rede para baixar ${failed.length} arquivo(s) do app; mantendo a versão anterior.`);
     await syncSongs();
   })());
   self.skipWaiting();
