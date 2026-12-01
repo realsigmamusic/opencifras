@@ -314,12 +314,31 @@
             <select id="filter-select-chords">
               <option value="">Todos</option>
             </select>
+            <span class="cf-seg" id="filter-chords-mode" role="group" aria-label="Modo da quantidade de acordes">
+              <button type="button" class="cf-chip" data-mode="exact" aria-pressed="true">Apenas</button>
+              <button type="button" class="cf-chip" data-mode="max" aria-pressed="false">Até</button>
+            </span>
           </div>
           <div class="config-group">
             <h3>Fórmula de Compasso</h3>
             <select id="filter-select-time">
               <option value="">Todas</option>
             </select>
+          </div>
+          <div class="config-group" id="chord-filter-group">
+            <h3>Acordes que o aluno sabe</h3>
+            <p>Mostra só as músicas feitas com os acordes escolhidos (extensões como 7, sus e baixo invertido são ignoradas).</p>
+            <span class="cf-sub">Maiores</span>
+            <span class="cf-grid" id="cf-natural-M"></span>
+            <span class="cf-sub">Menores</span>
+            <span class="cf-grid" id="cf-natural-m"></span>
+            <details class="cf-more">
+              <summary>Mais acordes (♯/♭, diminutos, aumentados)</summary>
+              <span id="cf-more-body"></span>
+            </details>
+            <label class="cf-check"><input type="checkbox" id="cf-any-key" checked> <span>Aceitar outros tons: a cifra abre transposta para usar só esses acordes</span></label>
+            <label class="cf-check"><input type="checkbox" id="cf-tolerance"> <span>Aceitar até 1 acorde fora da lista (mostra qual falta)</span></label>
+            <span class="cf-summary" id="cf-summary"></span>
           </div>
         </section>
       </div>
@@ -452,6 +471,7 @@
   <script src="./assets/vendor/chordsheetjs.min.js"></script>
   <script src="./assets/vendor/chordsymbol.min.js"></script>
   <script src="./assets/js/analysis.js"></script>
+  <script src="./assets/js/chord-set.js"></script>
   <script src="./assets/js/key-labels.js"></script>
   <script src="./assets/js/local-songs.js"></script>
   <script src="./assets/js/app.js"></script>

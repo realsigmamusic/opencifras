@@ -58,13 +58,15 @@ window.LocalSongs = (function () {
       isLocal: true
     };
     try {
-      const song = new ChordSheetJS.ChordProParser().parse(window.ChordAnalysis.split(raw.content || '').text);
+      const stripped = window.ChordAnalysis.split(raw.content || '').text;
+      const song = new ChordSheetJS.ChordProParser().parse(stripped);
       const meta = song.metadata || {};
       return Object.assign(base, {
         title: (meta.title && String(meta.title).trim()) || 'Sem título',
         artist: (meta.artist && String(meta.artist).trim()) || '',
         time: (meta.time && String(meta.time).trim()) || '',
         chordCount: song.getChords().length,
+        chords: window.ChordSet.fromSource(stripped),
         lyrics: extractLyrics(raw.content || '')
       });
     } catch (e) {
@@ -74,6 +76,7 @@ window.LocalSongs = (function () {
         title: 'Cifra com erro de formato',
         artist: '',
         chordCount: 0,
+        chords: [],
         lyrics: '',
         hasError: true
       });

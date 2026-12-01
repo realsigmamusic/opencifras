@@ -770,3 +770,79 @@ html[data-theme="dark"] {
   --warning-text-emphasis: #ffda6a;
   --border-color: #495057;
 }
+
+/* ---------- Filtro por acordes (modal de filtros) ---------- */
+.cf-seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.3rem;
+  max-width: 16rem;
+  margin-bottom: 0.4rem;
+}
+
+.cf-sub {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--tertiary-color);
+  margin: 0.5rem 0 0.25rem;
+}
+
+.cf-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.3rem;
+}
+
+.cf-grid-auto {
+  grid-template-columns: repeat(auto-fill, minmax(3.4rem, 1fr));
+}
+
+.cf-chip {
+  min-height: 2.4rem;
+  border: 1px solid var(--border-color);
+  background: none;
+  color: inherit;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+  padding: 0.3rem 0;
+}
+
+.cf-chip[aria-pressed="true"] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+.cf-more { margin-top: 0.6rem; }
+.cf-more summary { cursor: pointer; font-size: 0.9rem; color: var(--secondary-color); }
+
+.cf-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  line-height: 1.35;
+  margin-top: 0.7rem;
+  cursor: pointer;
+}
+.cf-check input { margin-top: 0.2rem; flex: none; }
+
+.cf-summary {
+  display: block;
+  margin-top: 0.7rem;
+  font-size: 0.85rem;
+  color: var(--secondary-color);
+}
+
+/* Linha extra no card quando o filtro por acordes está ativo */
+.song-card-chordinfo {
+  display: block;
+  padding-bottom: 0.25rem;
+  font-size: 0.8rem;
+  color: var(--info-text-emphasis);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

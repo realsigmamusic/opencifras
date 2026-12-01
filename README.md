@@ -18,6 +18,7 @@ Projetado especificamente para músicos de palco e ministérios de louvor, o apl
 * **Transposer Resiliente com URL Viva:** Mude o tom da música instantaneamente pelos botões de transposição. O tom selecionado é memorizado no dispositivo (por música) e anexado via parâmetro na URL (`?file=...&transpose=...`), facilitando o compartilhamento da cifra no tom exato com os outros integrantes da banda.
 * **Busca Avançada com Algoritmo Fuzzy:** Impulsionado pelo `Fuse.js`, a barra de pesquisa executa uma varredura instantânea e profunda cruzando dados de **Título**, **Artista** e trechos da **Letra da música** simultaneamente, ignorando acentos ou erros pequenos de digitação.
 * **Filtros Combinados (Dificuldade e Fórmula de Compasso):** O menu de filtro (ícone de funil) permite filtrar as cifras não apenas pela quantidade de acordes distintos (dificuldade), mas também pela **fórmula de compasso/ritmo** da música (como 4/4, 3/4, 6/8, extraídos da tag `{time: ...}` do ChordPro), funcionando perfeitamente tanto na Home quanto nos Favoritos.
+* **Filtro por Acordes (para aulas):** no menu de filtros, escolha os acordes que o aluno já sabe (ex.: C, D, Em, G) e o app mostra só as músicas feitas com eles. Os acordes são reduzidos a **raiz + tríade** (maior, menor, diminuto, aumentado): extensões (7, 9, sus, add) e baixo invertido são ignorados. Por padrão aceita **outros tons**: o card indica "Transpor +2" e a cifra abre já transposta, usando só os acordes escolhidos (vale para qualquer instrumento de harmonia; quem toca violão pode usar o mesmo número como referência para capotraste). Dá também para aceitar **até 1 acorde fora da lista**, e o card mostra qual falta ("falta Am"): bom para escolher a música que ensina o próximo acorde. O filtro é temporário (não é salvo) e convive com os outros filtros. Veja [Filtro por Acordes](#filtro-por-acordes).
 * **Rolagem Automática com Velocidade Ajustável:** Botão dedicado na tela da cifra ativa uma rolagem automática, útil para tocar ao vivo sem precisar tocar na tela — ela se interrompe sozinha ao chegar no fim da cifra. Ao ativar, um slider de velocidade aparece (some quando a rolagem é desligada) e permite ajustar a velocidade em tempo real, mesmo com a rolagem já em andamento. A última velocidade escolhida é lembrada no aparelho para a próxima vez.
 * **Exportação Multiformato Sob Demanda (PDF, TXT, CHO):** Na tela de visualização da cifra, o músico pode exportar a música em três formatos: o arquivo `.cho` original, a cifra transposta em texto simples `.txt`, ou gerar dinamicamente um arquivo `.pdf` perfeitamente formatado no tom atual de visualização. Para economizar largura de banda e tempo de carregamento inicial, as bibliotecas de geração de PDF (`jsPDF` e o formatador PDF do `ChordSheetJS`) são carregadas sob demanda (lazy loading) apenas ao clicar no botão.
 * **Configurações em Modal Não-Bloqueante:** O painel de preferências é apresentado em um modal overlay dinâmico. Isso permite que você altere as configurações a qualquer momento — inclusive diretamente de dentro da tela de leitura de uma cifra — sem recarregar a página e sem perder a sua posição atual de leitura.
@@ -115,6 +116,16 @@ Exemplos: `I`, `ii7`, `V7`, `IM7`, `I6,4`, `V4,2`, `V7/IV`, `viio7/V`, `bVII`, `
 
 ---
 
+## Filtro por Acordes
+
+Cada música do `songs.json` (e cada cifra local) tem um campo `chords` com os acordes distintos já normalizados, por exemplo `["0M","2M","4m","7M"]`: número da nota (0 = C … 11 = B) + qualidade (`M` maior, `m` menor, `d` diminuto, `a` aumentado). `Am7/G` vira `9m`; `Bb` e `A#` são a mesma nota. Esse campo é independente do `chordCount`, que continua contando os acordes como estão escritos.
+
+O casamento (`assets/js/chord-set.js`) testa as 12 transposições e escolhe a melhor: menos acordes faltando, depois sem transpor, depois a menor transposição. Não depende de `{key}` nem da análise harmônica. O link do card leva `?transpose=N` (sempre, mesmo 0, para não herdar um tom salvo antes).
+
+> Depois de atualizar, rode `npm run build` para o `songs.json` ganhar o campo `chords`. Sem ele o filtro por acordes não encontra nada.
+
+---
+
 ## Organização do Projeto
 
 * `index.html`: Ponto de entrada único do aplicativo (SPA). Alterna entre a Home (busca, artistas, favoritos) e a tela da cifra via parâmetro `?file=` na URL, sem recarregar a página. Contém também o editor de cifras (`#cho-editor-overlay`) e o novo modal dinâmico de configurações (`#settings-overlay`).
@@ -122,6 +133,7 @@ Exemplos: `I`, `ii7`, `V7`, `IM7`, `I6,4`, `V4,2`, `V7/IV`, `viio7/V`, `bVII`, `
 * `assets/js/analysis.js`: Pré-processador e renderizador da análise harmônica (módulo UMD, usado no navegador e no Node). Separa `[G7*V7]` em acorde + análise, valida a sintaxe e gera o HTML dos símbolos. Compartilhado por `song.js`, `local-songs.js` e `build.js`.
 * `sw.js`: Service worker focado no isolamento e persistência offline dos assets e das cifras.
 * `songs.json`: Índice estruturado de metadados de todo o acervo oficial (título, artista, time/compasso, letra, `chordCount`, `mtime`), gerado pelo `build.js`.
+* `assets/js/chord-set.js`: Normalização dos acordes (raiz + tríade) e casamento com a lista do aluno, com transposição e tolerância (módulo UMD, usado no navegador e no `build.js`).
 * `assets/js/local-songs.js`: Camada de armazenamento das cifras locais (`localStorage`) — ler, salvar, excluir e converter uma cifra local no mesmo formato de catálogo usado pelas músicas do `songs.json`. Compartilhada entre `app.js` e `song.js`.
 * `assets/js/app.js`: Inteligência da tela inicial — busca fuzzy, filtros combinados (acordes e fórmula de compasso), favoritos, listagem de artistas, carrossel de banners da Home, e o gerenciador global de preferências (tema, fonte da cifra, cor dos acordes) integrado ao modal de configurações.
 * `assets/js/song.js`: Motor de renderização da cifra — transposição resiliente com atualização da URL, ajuste de escala da fonte, download da cifra nos formatos `.cho`, `.txt` (transposta) e `.pdf` (geração client-side assíncrona sob demanda), rolagem automática com controle de velocidade (slider que aparece só enquanto a rolagem está ativa), botão **Editar cifra**, e os modos de exibição da análise harmônica (no lugar dos acordes ou em linha extra).

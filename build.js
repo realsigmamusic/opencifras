@@ -3,6 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const ChordAnalysis = require('./assets/js/analysis.js');
+const ChordSet = require('./assets/js/chord-set.js');
 
 const SONGS_DIR = path.join(__dirname, 'songs');
 const OUTPUT_FILE = path.join(__dirname, 'songs.json');
@@ -51,7 +52,10 @@ function parseChordProFile(filePath) {
 
   const lyrics = lyricsLines.join(' ').replace(/\s+/g, ' ').trim();
 
-  return { metadata, lyrics, chordCount: chordSet.size };
+  // Acordes normalizados (raiz + tríade), usados pelo filtro por acordes
+  const chords = ChordSet.fromSource(content);
+
+  return { metadata, lyrics, chordCount: chordSet.size, chords };
 }
 
 // Recursivamente encontra todos os .cho em songs/
@@ -97,7 +101,7 @@ async function main() {
   for (const filePath of choFiles) {
     try {
       const stat = fs.statSync(filePath);
-      const { metadata, lyrics, chordCount } = parseChordProFile(filePath);
+      const { metadata, lyrics, chordCount, chords } = parseChordProFile(filePath);
       const relativePath = getRelativePath(filePath);
 
       const song = {
@@ -107,6 +111,7 @@ async function main() {
         file: relativePath,
         lyrics: lyrics,
         chordCount: chordCount,
+        chords: chords,
         mtime: stat.mtimeMs,
       };
 

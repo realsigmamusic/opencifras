@@ -11,10 +11,15 @@
   let fuse              = null;  // motor de busca fuzzy (Fuse.js)
 
   // Estado dos filtros combinados
-  let activeFilters = {
+  const DEFAULT_FILTERS = () => ({
     chords: '',
-    time: ''
-  };
+    chordsMode: 'exact', // 'exact' = apenas N acordes | 'max' = até N acordes
+    time: '',
+    known: [],        // acordes que o aluno sabe (ex.: ["0M","2M","4m","7M"]); vazio = filtro desligado
+    anyKey: true,     // aceita outros tons (a cifra abre transposta)
+    tolerance: false  // aceita até 1 acorde fora da lista
+  });
+  let activeFilters = DEFAULT_FILTERS();
 
   // ===============================================================================================
   // BANNERS DA HOME (carrossel)
@@ -83,13 +88,23 @@
   }
 
   function renderCard(song) {
-    const url = '?file=' + encodeURIComponent(song.file);
+    let url = '?file=' + encodeURIComponent(song.file);
+    let info = '';
+    const m = chordMatch(song);
+    if (m) {
+      // Sempre manda o transpose (mesmo 0), senão o app usaria um tom salvo antes para esta música
+      url += '&transpose=' + m.transpose;
+      const tom = m.transpose === 0 ? 'Tom original' : 'Transpor ' + (m.transpose > 0 ? '+' : '\u2212') + Math.abs(m.transpose);
+      const falta = m.missing.length ? ' \u00b7 falta ' + m.missing.join(', ') : '';
+      info = '<span class="song-card-chordinfo">' + escapeHtml(tom + falta) + '</span>';
+    }
     return '<a href="' + url + '" class="song-item">'
       + '<div class="song-card-content">'
       +   '<h1 class="song-card-title">'  + escapeHtml(song.title)
       +     (song.isLocal ? ' <span class="song-card-badge" title="Cifra importada/criada por você, salva só neste aparelho">Local</span>' : '')
       +   '</h1>'
       +   '<span class="song-card-artist">' + escapeHtml(song.artist) + '</span>'
+      +   info
       + '</div>'
       + '</a>';
   }
@@ -98,19 +113,48 @@
 
   // Aplica todos os filtros ativos combinados sobre uma lista de músicas
   function applyFilters(songs) {
-    return songs.filter(s => {
+    const result = songs.filter(s => {
       let matchChords = true;
       let matchTime = true;
 
       if (activeFilters.chords !== '') {
-        matchChords = s.chordCount === Number(activeFilters.chords);
+        const n = Number(activeFilters.chords);
+        matchChords = activeFilters.chordsMode === 'max' ? s.chordCount <= n : s.chordCount === n;
       }
       if (activeFilters.time !== '') {
         matchTime = s.time === activeFilters.time;
       }
 
-      return matchChords && matchTime;
+      return matchChords && matchTime && matchKnownChords(s);
     });
+
+    // Com tolerância, as músicas que servem sem nenhum acorde novo vêm primeiro (ordem anterior mantida)
+    if (hasKnownChordsFilter() && activeFilters.tolerance) {
+      const missing = s => chordMatch(s).missing.length;
+      result.sort((a, b) => missing(a) - missing(b));
+    }
+    return result;
+  }
+
+  // FILTRO POR ACORDES (ver assets/js/chord-set.js) ----------------------------------------------
+
+  function hasKnownChordsFilter() {
+    return activeFilters.known.length > 0;
+  }
+
+  function chordMatchOptions(f) {
+    return { anyKey: f.anyKey, tolerance: f.tolerance ? 1 : 0 };
+  }
+
+  // null = a música não serve (ou o filtro está desligado); senão { transpose, missing }
+  function chordMatch(song, f) {
+    f = f || activeFilters;
+    if (!f.known.length) return null;
+    return window.ChordSet.match(song.chords, f.known, chordMatchOptions(f));
+  }
+
+  function matchKnownChords(song) {
+    return !hasKnownChordsFilter() || chordMatch(song) !== null;
   }
 
   // Preenche os selects do modal apenas com os valores existentes no acervo atual
@@ -129,6 +173,108 @@
         uniqueTimes.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
       elFilterSelectTime.value = activeFilters.time;
     }
+
+    setChordsMode(activeFilters.chordsMode);
+    openChordFilterUI(songs);
+  }
+
+  // Botões "Apenas / Até" da quantidade de acordes
+  const elChordsMode = document.getElementById('filter-chords-mode');
+  let draftChordsMode = 'exact';
+
+  function setChordsMode(mode) {
+    draftChordsMode = mode;
+    if (!elChordsMode) return;
+    elChordsMode.querySelectorAll('[data-mode]').forEach(b =>
+      b.setAttribute('aria-pressed', b.dataset.mode === mode ? 'true' : 'false'));
+  }
+
+  if (elChordsMode) {
+    elChordsMode.addEventListener('click', e => {
+      const b = e.target.closest('[data-mode]');
+      if (b) setChordsMode(b.dataset.mode);
+    });
+  }
+
+  // UI do filtro por acordes no modal ------------------------------------------------------------
+  const elCfAnyKey    = document.getElementById('cf-any-key');
+  const elCfTolerance = document.getElementById('cf-tolerance');
+  const elCfSummary   = document.getElementById('cf-summary');
+  const elCfGroup     = document.getElementById('chord-filter-group');
+  let draftKnown      = new Set();  // escolha em andamento no modal (só vale ao clicar em Aplicar)
+  let modalBaseSongs  = [];         // músicas que o filtro enxerga (Home ou Favoritos)
+
+  // Cria os botões uma única vez: naturais sempre visíveis, o resto dentro de "Mais acordes"
+  function buildChordChips() {
+    if (!elCfGroup || !window.ChordSet) return;
+    const NATURAL = [0, 2, 4, 5, 7, 9, 11];
+    const SHARPS  = [1, 3, 6, 8, 10];
+    const ALL     = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+    const chips = (pcs, q) => pcs.map(pc => {
+      const key = pc + q;
+      return '<button type="button" class="cf-chip" data-key="' + key + '" aria-pressed="false">'
+        + window.ChordSet.label(key) + '</button>';
+    }).join('');
+    const sub = (title, pcs, q) => '<span class="cf-sub">' + title + '</span>'
+      + '<span class="cf-grid cf-grid-auto">' + chips(pcs, q) + '</span>';
+
+    document.getElementById('cf-natural-M').innerHTML = chips(NATURAL, 'M');
+    document.getElementById('cf-natural-m').innerHTML = chips(NATURAL, 'm');
+    document.getElementById('cf-more-body').innerHTML =
+        sub('Maiores com \u266f/\u266d', SHARPS, 'M')
+      + sub('Menores com \u266f/\u266d', SHARPS, 'm')
+      + sub('Diminutos', ALL, 'd')
+      + sub('Aumentados', ALL, 'a');
+  }
+
+  function renderChordChips() {
+    if (!elCfGroup) return;
+    elCfGroup.querySelectorAll('.cf-chip').forEach(btn => {
+      btn.setAttribute('aria-pressed', draftKnown.has(btn.dataset.key) ? 'true' : 'false');
+    });
+  }
+
+  // Filtro "rascunho" com o que está na tela do modal
+  function draftFilter() {
+    return {
+      known: [...draftKnown],
+      anyKey: elCfAnyKey ? elCfAnyKey.checked : true,
+      tolerance: elCfTolerance ? elCfTolerance.checked : false
+    };
+  }
+
+  function updateChordSummary() {
+    if (!elCfSummary) return;
+    const f = draftFilter();
+    if (!f.known.length) {
+      elCfSummary.textContent = 'Nenhum acorde escolhido: este filtro fica desligado.';
+      return;
+    }
+    const n = modalBaseSongs.filter(s => chordMatch(s, f)).length;
+    elCfSummary.textContent = f.known.length + (f.known.length === 1 ? ' acorde escolhido' : ' acordes escolhidos')
+      + ' \u00b7 ' + n + (n === 1 ? ' música serve' : ' músicas servem');
+  }
+
+  function openChordFilterUI(songs) {
+    modalBaseSongs = songs;
+    draftKnown = new Set(activeFilters.known);
+    if (elCfAnyKey)    elCfAnyKey.checked    = activeFilters.anyKey;
+    if (elCfTolerance) elCfTolerance.checked = activeFilters.tolerance;
+    renderChordChips();
+    updateChordSummary();
+  }
+
+  if (elCfGroup) {
+    buildChordChips();
+    elCfGroup.addEventListener('click', e => {
+      const btn = e.target.closest('.cf-chip');
+      if (!btn) return;
+      const key = btn.dataset.key;
+      if (draftKnown.has(key)) draftKnown.delete(key); else draftKnown.add(key);
+      renderChordChips();
+      updateChordSummary();
+    });
+    elCfGroup.addEventListener('change', updateChordSummary);
   }
 
   // Controles do Modal de Filtros
@@ -156,20 +302,24 @@
 
   if(elFilterClear) {
     elFilterClear.addEventListener('click', () => {
-      activeFilters = { chords: '', time: '' };
+      activeFilters = DEFAULT_FILTERS();
       elFilterSelectChords.value = '';
       elFilterSelectTime.value = '';
+      setChordsMode('exact');
+      openChordFilterUI(modalBaseSongs);
     });
   }
 
   if(elFilterApply) {
     elFilterApply.addEventListener('click', () => {
       activeFilters.chords = elFilterSelectChords.value;
+      activeFilters.chordsMode = draftChordsMode;
       activeFilters.time = elFilterSelectTime.value;
+      Object.assign(activeFilters, draftFilter());
       elFilterOverlay.style.display = 'none';
       
       // Atualiza o destaque do botão de filtro se houver algum ativo
-      const hasActiveFilters = activeFilters.chords !== '' || activeFilters.time !== '';
+      const hasActiveFilters = activeFilters.chords !== '' || activeFilters.time !== '' || hasKnownChordsFilter();
       btnsOpenFilter.forEach(btn => btn.classList.toggle('active', hasActiveFilters));
 
       refreshVisibleFilteredSection();
