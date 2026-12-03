@@ -59,6 +59,20 @@
     return { text: out.join('\n'), analyses, brackets: analyses.length };
   }
 
+  // Texto "limpo" para exportar o .cho para outros apps: remove TODA análise ([G7*V7] -> [G7]),
+  // inclusive em marcadores ([|*I] -> [|]; [*I] -> some). Diretivas e comentários ficam intactos.
+  function strip(source) {
+    return String(source == null ? '' : source).split('\n').map(line => {
+      if (isNonChordLine(line)) return line;
+      return line.replace(/\[([^\]]*)\]/g, (whole, inner) => {
+        const star = inner.indexOf('*');
+        if (star === -1) return whole;
+        const chord = inner.slice(0, star).trim();
+        return chord === '' ? '' : '[' + chord + ']';
+      });
+    }).join('\n');
+  }
+
   // Confere se o número de colchetes bate com o de pares com acorde do song já parseado.
   // Se não bater, o modo de análise deve ficar desligado para a música.
   function countChordPairs(song) {
@@ -121,5 +135,5 @@
     return h + '</span>';
   }
 
-  return { split, isValidAnalysis, countChordPairs, matches, parse, toHtml };
+  return { split, strip, isValidAnalysis, countChordPairs, matches, parse, toHtml };
 });

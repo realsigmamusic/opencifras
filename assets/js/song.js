@@ -943,7 +943,8 @@ function initSong() {
       // Faz o parse do formato ChordPro (.cho) para um objeto JS
       const parser = new ChordSheetJS.ChordProParser();
       // Separa a análise harmônica ([G7*V7]) do acorde: a biblioteca só vê [G7].
-      // currentSongText/.cho continuam com o texto original, análise inclusa.
+      // currentSongText continua com o texto original (análise inclusa), usado na cópia/edição local;
+      // o .cho baixado usa ChordAnalysis.strip() e sai sem análise.
       const split = window.ChordAnalysis.split(text);
       song = parser.parse(split.text);
       // Fase 2+: análise por ordem de colchete; só vale se a contagem bater com o parse
@@ -951,11 +952,12 @@ function initSong() {
 
       renderMetadata(song);
 
-      // Prepara o botão de download com o arquivo original (.cho)
+      // Prepara o botão de download do .cho. A exportação é "limpa": sem a análise harmônica
+      // ([G7*V7] -> [G7]), que só funciona neste app e quebraria a cifra em outros.
       if (currentChoBlobUrl) {
         URL.revokeObjectURL(currentChoBlobUrl); // libera o blob da música anterior
       }
-      const blob          = new Blob([text], { type: 'text/plain' });
+      const blob          = new Blob([window.ChordAnalysis.strip(text)], { type: 'text/plain' });
       currentChoBlobUrl   = URL.createObjectURL(blob);
       elBtnDlCho.href     = currentChoBlobUrl;
       elBtnDlCho.download = `${baseFilename()}.cho`;
