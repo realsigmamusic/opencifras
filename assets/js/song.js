@@ -29,7 +29,7 @@ const FONT_KEY   = 'chordsheets_fontsize'; // chave no localStorage
 // Chave dos favoritos no localStorage 
 const FAVORITES_KEY = 'chordsheets_favorites';
 
-// Número de WhatsApp que recebe os relatos de erro na cifra (mesmo número do banner da home)
+// Número de WhatsApp que recebe os relatos de erro na cifra
 const REPORT_WHATSAPP_NUMBER = '5575999674176';
 
 // Ícones de coração (favorito vazio e favorito preenchido) 

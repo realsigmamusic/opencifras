@@ -1,4 +1,4 @@
-const CACHE_NAME = '2.10.2';
+const CACHE_NAME = '2.10.3';
 const STATIC_CACHE = `opencifras-static-${CACHE_NAME}`;
 const SONGS_CACHE = 'opencifras-songs';
 // Tempos máximos de espera pela rede. "Sinal sem internet" (conecta mas não trafega) NÃO falha
@@ -11,8 +11,6 @@ const ASSETS = [
   './index.html',
   './manifest.json',
   './assets/maskable_icon_x512.png',
-  './assets/banner1.webp',
-  './assets/banner2.webp',
   './assets/css/song.css',
   './assets/css/style.css',
   './assets/js/app.js',
