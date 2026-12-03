@@ -8,7 +8,8 @@ Projetado especificamente para músicos de palco e ministérios de louvor, o apl
 
 |   |   |   |   |   |
 |---|---|---|---|---|
-| ![Artistas](screenshots/musica.jpg) | ![Configurações](screenshots/inicio.jpg) | ![Favoritos](screenshots/favotitos.jpg) | ![Início](screenshots/artistas.jpg) | ![Música](screenshots/configuracoes.jpg) |
+| ![Artistas](screenshots/musica.jpg) | ![Configurações](screenshots/inicio.jpg) | ![Favoritos](screenshots/favoritos.jpg) | ![Início](screenshots/artistas.jpg) | ![Música](screenshots/configuracoes.jpg) |
+| ![Análise harmonica](screenshots/analise-1.jpg) | ![Análise harmonica](screenshots/analise-2.jpg) | ![Editor](screenshots/editor.jpg) | ![Opções](screenshots/opcoes.jpg) | ![Filtro](screenshots/filtro.jpg) |
 
 ---
 
