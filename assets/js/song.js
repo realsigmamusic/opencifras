@@ -537,6 +537,27 @@ function loadPdfLib() {
   return pdfLibPromise;
 }
 
+// Rodapé de cada página do PDF. Monta: "<assinatura> · OpenCifras v2.10.4 · 03/12/2026".
+// - versão: reaproveita o que o app.js já leu do sw.js e pôs na tela (#app-version); some se não houver
+// - data: o dia em que o PDF foi gerado (formato brasileiro)
+// Deixe PDF_FOOTER_SIGNATURE vazio e desligue as partes que não quiser; tudo vazio = sem rodapé.
+const PDF_FOOTER_SIGNATURE = 'Real Sigma Music - Rio Real - BA';
+const PDF_FOOTER_SHOW_VERSION = true;
+const PDF_FOOTER_SHOW_DATE    = true;
+
+function buildPdfFooterText() {
+  const parts = [];
+  if (PDF_FOOTER_SIGNATURE) parts.push(PDF_FOOTER_SIGNATURE);
+
+  if (PDF_FOOTER_SHOW_VERSION) {
+    const v = (document.getElementById('app-version')?.textContent || '').trim(); // ex.: "v2.10.4"
+    parts.push(v ? `OpenCifras ${v}` : 'OpenCifras');
+  }
+  if (PDF_FOOTER_SHOW_DATE) parts.push(new Date().toLocaleDateString('pt-BR')); // ex.: 03/12/2026
+
+  return parts.join(' · ');
+}
+
 elBtnDlPdf.addEventListener('click', async () => {
   if (!song) return;
 
@@ -549,8 +570,22 @@ elBtnDlPdf.addEventListener('click', async () => {
     await loadPdfLib();
 
     const transposed = song.transpose(transpose);
+    const footerText = buildPdfFooterText();
     const formatter  = new ChordSheetJSPdf.PdfFormatter({
-      layout: { chordDiagrams: { enabled: false } } // app é "universal" (não só violão/guitarra), sem diagramas
+      layout: {
+        chordDiagrams: { enabled: false }, // app é "universal" (não só violão/guitarra), sem diagramas
+        footer: footerText
+          ? {
+              height: 30,
+              content: [{
+                type: 'text',
+                value: footerText,
+                style: { name: 'Helvetica', style: 'normal', size: 9, color: '#8b8b8b' },
+                position: { x: 'center', y: 0 }
+              }]
+            }
+          : { height: 0, content: [] }
+      }
     });
     formatter.format(transposed);
 
